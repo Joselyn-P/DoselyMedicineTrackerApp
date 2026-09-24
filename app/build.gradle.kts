@@ -8,57 +8,48 @@ plugins {
 }
 
 android {
-
-    val localProperties = Properties().apply {
-        load(rootProject.file("local.properties").inputStream())
-    }
+    namespace = "com.medical.dosely"
+    compileSdk = 36
 
     buildFeatures {
         compose = true
         buildConfig = true
     }
 
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
     defaultConfig {
-        namespace = "com.medical.dosely"
-        compileSdk = 36
+        applicationId = "com.medical.dosely"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
 
-        defaultConfig {
-            applicationId = "com.medical.dosely"
-            minSdk = 26
-            targetSdk = 35
-            versionCode = 1
-            versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-            testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val localProperties = Properties().apply {
+            load(rootProject.file("local.properties").inputStream())
         }
-
-        buildTypes {
-            release {
-                isMinifyEnabled = false
-                proguardFiles(
-                    getDefaultProguardFile("proguard-android-optimize.txt"),
-                    "proguard-rules.pro"
-                )
-            }
-        }
-        compileOptions {
-            sourceCompatibility = JavaVersion.VERSION_11
-            targetCompatibility = JavaVersion.VERSION_11
-        }
-
-        buildFeatures {
-            compose = true
-        }
-
-        buildConfigField(
-            "String",
+        buildConfigField("String",
             "SUPABASE_URL",
             "\"${localProperties["SUPABASE_URL"]}\"")
 
-        buildConfigField(
-            "String",
+        buildConfigField("String",
             "SUPABASE_KEY",
             "\"${localProperties["SUPABASE_KEY"]}\"")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
 }
 
@@ -71,8 +62,10 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.ui.text.google.fonts)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.core)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.auth)
@@ -86,7 +79,6 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
-
 }
 
 kotlin {
