@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.supabase.auth)
     implementation(libs.ktor.core)
     implementation(libs.ktor.android)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

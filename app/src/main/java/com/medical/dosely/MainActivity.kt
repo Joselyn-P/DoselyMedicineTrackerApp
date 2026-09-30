@@ -12,7 +12,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.medical.dosely.ui.screens.AuthViewModel
+import com.medical.dosely.ui.screens.SignInScreen
 import com.medical.dosely.ui.theme.DoselyTheme
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
@@ -33,16 +39,26 @@ class MainActivity : ComponentActivity() {
         }
 
         enableEdgeToEdge()
+
+
         setContent {
             DoselyTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                val authViewModel: AuthViewModel = viewModel()
+                SignInScreen(viewModel = authViewModel, onSignUpClick = { /* NEXT UPDATE */ })
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideNavBar()
+    }
+
+    private fun hideNavBar() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.navigationBars())
     }
 }
 

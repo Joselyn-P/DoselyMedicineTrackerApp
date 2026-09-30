@@ -1,11 +1,17 @@
 package com.medical.dosely.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -14,8 +20,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -25,6 +41,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.room.util.TableInfo
+import co.touchlab.kermit.Message
+import com.medical.dosely.R
 import com.medical.dosely.ui.theme.DoselyColors
 import com.medical.dosely.ui.theme.DoselyTheme
 import org.w3c.dom.Text
@@ -37,7 +55,9 @@ fun DoselyTextField(
     label: String,
     placeholder: String,
     modifier: Modifier = Modifier,
-    isPassword: Boolean = false
+    isPassword: Boolean = false,
+    isError: Boolean = false,
+    supportingText: String? = null
 ) {
     OutlinedTextField(
         value = value,
@@ -45,48 +65,118 @@ fun DoselyTextField(
         label = { Text(label) },
         placeholder = { Text(placeholder,
             color = DoselyColors.PrimaryText80) },
+        modifier = modifier,
         shape = RoundedCornerShape(28.dp),
+        isError = isError,
+        supportingText = supportingText?.let { { Text(it) } },
         visualTransformation =
             if (isPassword) PasswordVisualTransformation()
             else VisualTransformation.None,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = DoselyColors.PrimaryText,
             unfocusedBorderColor = DoselyColors.PrimaryText,
+            errorBorderColor = DoselyColors.Tertiary,
             focusedLabelColor = DoselyColors.PrimaryText,
             unfocusedLabelColor = DoselyColors.PrimaryText,
+            errorLabelColor = DoselyColors.Tertiary,
+            focusedTextColor = DoselyColors.PrimaryText,
+            unfocusedTextColor = DoselyColors.PrimaryText,
+            errorTextColor = DoselyColors.Tertiary,
             focusedContainerColor = DoselyColors.Neutral,
-            unfocusedContainerColor = DoselyColors.Neutral
+            unfocusedContainerColor = DoselyColors.Neutral,
+            errorContainerColor = DoselyColors.Neutral,
+            cursorColor = DoselyColors.PrimaryText,
+            errorCursorColor = DoselyColors.Tertiary,
+            errorSupportingTextColor = DoselyColors.Tertiary
         )
     )
 }
+
+enum class DoselyButtonType { Primary, Secondary, Outline, Ping }
 
 @Composable
 fun DoselyButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    type: DoselyButtonType = DoselyButtonType.Primary
 ) {
+    val (containerColor, contentColor, border) = when (type) {
+        DoselyButtonType.Primary -> Triple(DoselyColors.Primary, DoselyColors.PrimaryText, null)
+        DoselyButtonType.Secondary -> Triple(DoselyColors.Secondary, DoselyColors.SecondaryText, null)
+        DoselyButtonType.Outline -> Triple(DoselyColors.Neutral, DoselyColors.PrimaryText, BorderStroke(2.dp,
+            DoselyColors.PrimaryText))
+        DoselyButtonType.Ping -> Triple(DoselyColors.Ping, DoselyColors.PingDark, null)
+    }
+
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(28.dp),
+        border = border,
         colors = ButtonDefaults.buttonColors(
-            containerColor = DoselyColors.Secondary,
-            contentColor = DoselyColors.SecondaryText,
-            disabledContainerColor = DoselyColors.Secondary.copy(alpha = 0.5f),
-            disabledContentColor = DoselyColors.SecondaryText.copy(alpha = 0.7f)
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = containerColor.copy(alpha = 0.5f),
+            disabledContentColor = contentColor.copy(alpha = 0.7f)
 
         ),
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
     ) {
-        Text(text,
+        Text(
+            text,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             ))
+    }
+}
+
+@Composable
+fun DoselyLogoCircle(
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = Modifier
+            .size(170.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Shadow Element
+        Box(
+            modifier = Modifier
+                .size(170.dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            DoselyColors.PrimaryText.copy(alpha = 0.5f),
+                            DoselyColors.PrimaryText.copy(alpha = 0.25f),
+                            Color.Transparent
+                        ),
+                        radius = with(LocalDensity.current) {
+                            (170.dp/2).toPx()
+                        } ),
+                    shape = CircleShape
+                )
+        )
+
+        // Actual Image
+        Box(
+            modifier = Modifier
+                .size(140.dp)
+                .clip(RoundedCornerShape(70.dp))
+                .background(DoselyColors.Neutral),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.logo_default),
+                contentDescription = "Dosely logo",
+                modifier = Modifier
+                    .size(130.dp)
+            )
+        }
     }
 }
 
@@ -95,34 +185,32 @@ fun DoselyButton(
 @Composable
 fun DoselyTextFieldPreview() {
     DoselyTheme {
-        Column(modifier = Modifier
-            .background(DoselyColors.Neutral)
-            .padding(16.dp)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .background(DoselyColors.Neutral)
+                .padding(16.dp)
         ) {
             DoselyTextField(
-                value = "",
+                value = "user123@gmail.com",
                 onValueChange = {},
                 label = "E-Mail",
-                placeholder = "Enter your e-mail"
+                placeholder = "Enter your e-mail",
             )
-        }
-    }
-}
-
-@Preview(showBackground = true, name = "Text Field - Password")
-@Composable
-fun DoselyTextFieldPasswordPreview() {
-    DoselyTheme {
-        Column(modifier = Modifier
-            .background(DoselyColors.Neutral)
-            .padding(16.dp)
-        ) {
+            DoselyTextField(
+                value = "user123",
+                onValueChange = {},
+                label = "E-Mail",
+                placeholder = "Enter your e-mail",
+                isError = true,
+                supportingText = "Invalid email"
+            )
             DoselyTextField(
                 value = "secretvalue",
                 onValueChange = {},
                 label = "Password",
                 placeholder = "Enter your password",
-                isPassword = true
+                isPassword = true,
             )
         }
     }
@@ -132,32 +220,46 @@ fun DoselyTextFieldPasswordPreview() {
 @Composable
 fun DoselyButtonPreview(){
     DoselyTheme { 
-        Column(modifier = Modifier
-            .background(DoselyColors.Neutral)
-            .padding(16.dp)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .background(DoselyColors.Neutral)
+                .padding(16.dp)
         ) {
             DoselyButton(
-                text = "SIGN IN",
-                onClick = {}
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true, name = "Button - Disabled")
-@Composable
-fun DoselyButtonDisabledPreview(){
-    DoselyTheme {
-        Column(modifier = Modifier
-            .background(DoselyColors.Neutral)
-            .padding(16.dp)
-        ) {
-            DoselyButton(
-                text = "SIGN IN ...",
+                text = "BUTTON TEXT",
                 onClick = {},
-                enabled = false
+                type = DoselyButtonType.Primary
+            )
+            DoselyButton(
+                text = "BUTTON TEXT",
+                onClick = {},
+                type = DoselyButtonType.Secondary
+            )
+            DoselyButton(
+                text = "BUTTON TEXT",
+                onClick = {},
+                type = DoselyButtonType.Outline
+            )
+            DoselyButton(
+                text = "BUTTON TEXT",
+                onClick = {},
+                type = DoselyButtonType.Ping
             )
         }
     }
 }
 
+@Preview(showBackground = true, name = "DoselyLogoCirclePreview")
+@Composable
+fun DoselyLogoCirclePreview() {
+    DoselyTheme {
+        Column(
+            modifier = Modifier
+                .background(DoselyColors.Neutral)
+                .padding(16.dp)
+        ) {
+            DoselyLogoCircle()
+        }
+    }
+}
