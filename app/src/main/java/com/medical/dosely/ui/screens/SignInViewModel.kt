@@ -19,7 +19,7 @@ data class SignInUiState(
     val errorMessage : String? = null
 )
 
-class AuthViewModel : ViewModel() {
+class SignInViewModel : ViewModel() {
     // Modifiable ui STATE, changes state when user inputs
     private val _uiState = MutableStateFlow(SignInUiState())
     // EXPOSE STATE to the ui, notices (not change) the state changes

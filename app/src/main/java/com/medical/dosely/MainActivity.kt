@@ -5,9 +5,6 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,7 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.medical.dosely.ui.screens.AuthViewModel
+import com.medical.dosely.ui.screens.SignInViewModel
 import com.medical.dosely.ui.screens.SignInScreen
 import com.medical.dosely.ui.theme.DoselyTheme
 import io.github.jan.supabase.postgrest.from
@@ -43,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             DoselyTheme {
-                val authViewModel: AuthViewModel = viewModel()
+                val authViewModel: SignInViewModel = viewModel()
                 SignInScreen(viewModel = authViewModel, onSignUpClick = { /* NEXT UPDATE */ })
             }
         }
