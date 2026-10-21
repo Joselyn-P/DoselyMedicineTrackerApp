@@ -5,20 +5,28 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.medical.dosely.ui.screens.SignInViewModel
-import com.medical.dosely.ui.screens.SignInScreen
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.medical.dosely.ui.Screens.HomeScreen
+import com.medical.dosely.ui.Screens.ViewModels.SignInViewModel
+import com.medical.dosely.ui.Screens.SignInScreen
+import com.medical.dosely.ui.Screens.SignUpScreen
+import com.medical.dosely.ui.Screens.ViewModels.SignUpViewModel
 import com.medical.dosely.ui.theme.DoselyTheme
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
+
+object Routes {
+    const val SIGN_IN = "sign_in"
+    const val SIGN_UP = "sign_up"
+    const val HOME = "home"
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,11 +45,41 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
-
         setContent {
             DoselyTheme {
-                val authViewModel: SignInViewModel = viewModel()
-                SignInScreen(viewModel = authViewModel, onSignUpClick = { /* NEXT UPDATE */ })
+                val navController = rememberNavController()
+
+                NavHost(
+                    navController = navController,
+                    startDestination = Routes.SIGN_IN
+                ) {
+                    composable(Routes.SIGN_IN) {
+                        val authViewModel: SignInViewModel = viewModel()
+                        SignInScreen(
+                            viewModel = authViewModel,
+                            onSignUpClick = { navController.navigate(Routes.SIGN_UP) },
+                            onSignInSuccess = {
+                                navController.navigate(Routes.HOME) {
+                                    popUpTo(Routes.SIGN_IN) {inclusive = true}
+                                }
+                            }
+                        )
+                    }
+
+                    composable(Routes.SIGN_UP) {
+                        val signUpViewModel: SignUpViewModel = viewModel()
+                        SignUpScreen(
+                            viewModel = signUpViewModel,
+                            onSignInClick = { navController.popBackStack() },
+                            onSignUpSuccess = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(Routes.HOME) {
+                        HomeScreen()
+                    }
+                }
+
             }
         }
     }
@@ -56,21 +94,5 @@ class MainActivity : ComponentActivity() {
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.navigationBars())
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    DoselyTheme {
-        Greeting("Android")
     }
 }
