@@ -1,4 +1,4 @@
-package com.medical.dosely.ui.Screens
+package com.medical.dosely.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,10 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
-import com.medical.dosely.ui.Screens.ViewModels.SignInViewModel
 import com.medical.dosely.ui.theme.DoselyColors
 import com.medical.dosely.ui.theme.DoselyTheme
-import com.medical.dosely.ui.theme.DoselyTypography
 
 @Composable
 fun HomeScreen() {
