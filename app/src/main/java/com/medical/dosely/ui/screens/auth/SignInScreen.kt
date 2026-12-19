@@ -1,4 +1,4 @@
-package com.medical.dosely.ui.Screens
+package com.medical.dosely.ui.screens.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +31,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.medical.dosely.ui.Screens.ViewModels.SignInViewModel
 import com.medical.dosely.ui.components.DoselyButton
 import com.medical.dosely.ui.components.DoselyButtonType
 import com.medical.dosely.ui.components.DoselyLogoCircle

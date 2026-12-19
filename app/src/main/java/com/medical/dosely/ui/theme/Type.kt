@@ -4,31 +4,54 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.googlefonts.Font
+import androidx.compose.ui.text.googlefonts.GoogleFont
+import com.medical.dosely.R
 
-// Set of Material typography styles to start with
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
+private val fontProvider = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs
+)
+
+private val jakartaFont = GoogleFont("Plus Jakarta Sans")
+
+private val plusJakartaSans = FontFamily(
+    Font(jakartaFont, fontProvider, FontWeight.Normal),
+    Font(jakartaFont, fontProvider, FontWeight.Medium),
+    Font(jakartaFont, fontProvider, FontWeight.SemiBold),
+    Font(jakartaFont, fontProvider, FontWeight.Bold),
+    Font(jakartaFont, fontProvider, FontWeight.ExtraBold)
+)
+
+private val baseline = Typography()
+
+private fun TextStyle.jakarta(weight: FontWeight) =
+    copy(fontFamily = plusJakartaSans, fontWeight = weight)
+
+val DoselyTypography = Typography(
+    // Display
+    displayLarge = baseline.displayLarge.jakarta(FontWeight.Bold),
+    displayMedium = baseline.displayMedium.jakarta(FontWeight.Bold),
+    displaySmall = baseline.displaySmall.jakarta(FontWeight.Bold),
+
+    // Headline
+    headlineLarge = baseline.headlineLarge.jakarta(FontWeight.Bold),
+    headlineMedium = baseline.headlineMedium.jakarta(FontWeight.Bold),
+    headlineSmall = baseline.headlineSmall.jakarta(FontWeight.SemiBold),
+
+    // Title
+    titleLarge = baseline.titleLarge.jakarta(FontWeight.Bold),
+    titleMedium = baseline.titleMedium.jakarta(FontWeight.SemiBold),
+    titleSmall = baseline.titleSmall.jakarta(FontWeight.SemiBold),
+
+    // Body
+    bodyLarge = baseline.bodyLarge.jakarta(FontWeight.Normal),
+    bodyMedium = baseline.bodyMedium.jakarta(FontWeight.Normal),
+    bodySmall = baseline.bodySmall.jakarta(FontWeight.Normal),
+
+    // Label
+    labelLarge = baseline.labelLarge.jakarta(FontWeight.Medium),
+    labelMedium = baseline.labelMedium.jakarta(FontWeight.Medium),
+    labelSmall = baseline.labelSmall.jakarta(FontWeight.Medium)
 )

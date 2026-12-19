@@ -107,7 +107,7 @@ fun DoselyButton(
         DoselyButtonType.Secondary -> Triple(DoselyColors.Secondary, DoselyColors.SecondaryText, null)
         DoselyButtonType.Outline -> Triple(DoselyColors.Neutral, DoselyColors.PrimaryText, BorderStroke(2.dp,
             DoselyColors.PrimaryText))
-        DoselyButtonType.Ping -> Triple(DoselyColors.Ping, DoselyColors.PingDark, null)
+        DoselyButtonType.Ping -> Triple(DoselyColors.Ping, DoselyColors.PrimaryText, null)
     }
 
     Button(
@@ -219,7 +219,7 @@ fun DoselyTextFieldPreview() {
 @Preview(showBackground = true, name = "Button - Enabled")
 @Composable
 fun DoselyButtonPreview(){
-    DoselyTheme { 
+    DoselyTheme {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier

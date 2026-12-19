@@ -1,4 +1,4 @@
-package com.medical.dosely.ui.Screens.ViewModels
+package com.medical.dosely.ui.screens.auth
 
 import android.util.Log
 import android.util.Patterns

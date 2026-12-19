@@ -8,19 +8,30 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.github.jan.supabase.auth.auth
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.medical.dosely.ui.Screens.HomeScreen
-import com.medical.dosely.ui.Screens.ViewModels.SignInViewModel
-import com.medical.dosely.ui.Screens.SignInScreen
-import com.medical.dosely.ui.Screens.SignUpScreen
-import com.medical.dosely.ui.Screens.ViewModels.SignUpViewModel
+import com.medical.dosely.data.remote.SupabaseClientProvider
+import com.medical.dosely.ui.components.DoselyDestination
+import com.medical.dosely.ui.screens.ComingSoonScreen
+import com.medical.dosely.ui.screens.calendar.CalendarRoute
+import com.medical.dosely.ui.screens.profile.ProfileRoute
+import com.medical.dosely.ui.screens.scanner.ScanScreen
+import com.medical.dosely.ui.screens.auth.SignInViewModel
+import com.medical.dosely.ui.screens.auth.SignInScreen
+import com.medical.dosely.ui.screens.auth.SignUpScreen
+import com.medical.dosely.ui.screens.auth.SignUpViewModel
+import com.medical.dosely.ui.screens.home.HomeRoute
+import com.medical.dosely.ui.screens.stock.StockRoute
 import com.medical.dosely.ui.theme.DoselyTheme
-import io.github.jan.supabase.postgrest.from
-import kotlinx.coroutines.launch
 
 object Routes {
     const val SIGN_IN = "sign_in"
@@ -32,26 +43,31 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        lifecycleScope.launch {
-            try {
-                val result = SupabaseClientProvider.client
-                    .from("profiles")
-                    .select()
-                Log.d("SupabaseTest", "Success: $result")
-            } catch (e: Exception) {
-                Log.e("SupabaseTest", "Failed: ${e.message}")
-            }
-        }
-
         enableEdgeToEdge()
 
         setContent {
             DoselyTheme {
+                var start by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    val auth = SupabaseClientProvider.client.auth
+                    auth.awaitInitialization()
+                    val stayIn = this@MainActivity.getSharedPreferences("auth", MODE_PRIVATE)
+                        .getBoolean("remember", false)
+                    start = when {
+                        auth.currentUserOrNull() == null -> Routes.SIGN_IN
+                        stayIn -> Routes.HOME
+                        else -> { runCatching { auth.signOut() }; Routes.SIGN_IN }
+                    }
+                }
+                val startRoute = start
                 val navController = rememberNavController()
+                val onNavigate: (DoselyDestination) -> Unit = {
+                    navController.navigateToTab(it)
+                }
 
-                NavHost(
+                if (startRoute != null) NavHost(
                     navController = navController,
-                    startDestination = Routes.SIGN_IN
+                    startDestination = startRoute
                 ) {
                     composable(Routes.SIGN_IN) {
                         val authViewModel: SignInViewModel = viewModel()
@@ -59,6 +75,8 @@ class MainActivity : ComponentActivity() {
                             viewModel = authViewModel,
                             onSignUpClick = { navController.navigate(Routes.SIGN_UP) },
                             onSignInSuccess = {
+                                this@MainActivity.getSharedPreferences("auth", MODE_PRIVATE).edit()
+                                    .putBoolean("remember", authViewModel.uiState.value.rememberMe).apply()
                                 navController.navigate(Routes.HOME) {
                                     popUpTo(Routes.SIGN_IN) {inclusive = true}
                                 }
@@ -76,8 +94,46 @@ class MainActivity : ComponentActivity() {
                     }
 
                     composable(Routes.HOME) {
-                        HomeScreen()
+                        HomeRoute(onNavigate = onNavigate)
                     }
+
+                    composable(DoselyDestination.Scanner.route) {
+                        ScanScreen(onSaved = {
+                            navController.navigate(Routes.HOME) {
+                                popUpTo(Routes.HOME) { inclusive = true }
+                            }
+                        })
+                    }
+
+                    composable(DoselyDestination.Calendar.route) {
+                        CalendarRoute(onNavigate = onNavigate)
+                    }
+
+                    composable(DoselyDestination.Profile.route) {
+                        ProfileRoute(
+                            onNavigate = onNavigate,
+                            onLoggedOut = {
+                                navController.navigate(Routes.SIGN_IN) {
+                                    popUpTo(Routes.HOME) { inclusive = true }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(DoselyDestination.Stock.route) {
+                        StockRoute(onNavigate = onNavigate)
+                    }
+
+                    DoselyDestination.entries
+                        .filter { it != DoselyDestination.Home  && it != DoselyDestination.Scanner && it != DoselyDestination.Stock && it != DoselyDestination.Calendar && it != DoselyDestination.Profile }
+                        .forEach { destination ->
+                            composable(destination.route) {
+                                ComingSoonScreen(
+                                    tab = destination,
+                                    onNavigate = onNavigate
+                                )
+                            }
+                        }
                 }
 
             }
@@ -94,5 +150,13 @@ class MainActivity : ComponentActivity() {
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.navigationBars())
+    }
+}
+
+private fun NavHostController.navigateToTab(destination: DoselyDestination) {
+    navigate(destination.route) {
+        popUpTo(Routes.HOME) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
