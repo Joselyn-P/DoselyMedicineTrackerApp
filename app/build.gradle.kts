@@ -1,4 +1,3 @@
-import shadow.bundletool.com.android.tools.r8.internal.li
 import java.util.Properties
 
 plugins {
@@ -65,8 +64,6 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.ui.text.google.fonts)
-    implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.core)
     implementation(libs.supabase.postgrest)
@@ -74,7 +71,6 @@ dependencies {
     implementation(libs.ktor.core)
     implementation(libs.ktor.android)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    ksp(libs.room.compiler)
     testImplementation(libs.junit)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.moshi)

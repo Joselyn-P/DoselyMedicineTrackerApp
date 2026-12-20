@@ -11,11 +11,13 @@ private val DoselyColorScheme = lightColorScheme(
     tertiary = DoselyColors.Tertiary,
     background = DoselyColors.SecondaryText,
     surface = DoselyColors.Neutral,
-    onPrimary = Color.White,
-    onSecondary = Color.White,
+    onPrimary = DoselyColors.PrimaryText,
+    onSecondary = DoselyColors.PrimaryText,
     onTertiary = Color.White,
     onBackground = DoselyColors.PrimaryText,
-    onSurface = DoselyColors.PrimaryText
+    onSurface = DoselyColors.PrimaryText,
+    error = DoselyColors.TertiaryDark,
+    onError = Color.White
 )
 
 @Composable

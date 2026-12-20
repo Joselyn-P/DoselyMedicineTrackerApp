@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,34 +22,60 @@ import androidx.compose.ui.unit.sp
 import com.medical.dosely.ui.components.DoselyButton
 import com.medical.dosely.ui.components.DoselyButtonType
 import com.medical.dosely.ui.components.DoselyTextField
+import com.medical.dosely.ui.components.FoodSafetyCard
 import com.medical.dosely.ui.components.PillIcon
+import com.medical.dosely.ui.components.ScreenHeader
 import com.medical.dosely.ui.theme.DoselyColors
+import com.medical.dosely.ui.theme.DoselyDimens
+import com.medical.dosely.ui.theme.DoselyShapes
 import java.time.LocalDate
 
 @Composable
 fun StockDetailScreen(
     item: StockItem,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
     onRestock: (Double, LocalDate?) -> Unit,
-    onDelete: () -> Unit
+    onToggleActive: () -> Unit = {},
+    onLogPrnDose: () -> Unit = {},
+    onSaveSafetyWarnings: (List<String>) -> Unit = {},
+    onDelete: () -> Unit,
+    feedbackMessage: String? = null,
+    onClearFeedback: () -> Unit = {}
 ) {
     var restockOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
+    var stopOpen by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var newExpiry by remember { mutableStateOf<LocalDate?>(null) }
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(feedbackMessage) {
+        val msg = feedbackMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onClearFeedback()
+    }
 
     BackHandler(onBack = onBack)
 
+    Scaffold(
+        containerColor = DoselyColors.Neutral,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { scaffoldPadding ->
     Column(
         Modifier
             .fillMaxSize()
+            .padding(scaffoldPadding)
             .background(DoselyColors.Neutral)
-            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = DoselyDimens.screenHorizontal, vertical = DoselyDimens.lg),
+        verticalArrangement = Arrangement.spacedBy(DoselyDimens.md)
     ) {
+        ScreenHeader(
+            title = "Medicine Details",
+            onBack = onBack
+        )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -73,7 +101,7 @@ fun StockDetailScreen(
 
         Surface(
             color = DoselyColors.SecondaryText,
-            shape = RoundedCornerShape(20.dp),
+            shape = DoselyShapes.card,
             shadowElevation = 4.dp
         ) {
             Column(
@@ -92,7 +120,7 @@ fun StockDetailScreen(
 
                         val days = item.daysLeft?.let {
                             "~$it days"
-                        } ?: "Days left unknown"
+                        } ?: if (item.isPrn) "As needed" else "Days left unknown"
 
                         val alert = item.alertDays?.let {
                             " · alert at $it days"
@@ -139,7 +167,7 @@ fun StockDetailScreen(
 
         Surface(
             color = DoselyColors.SecondaryText,
-            shape = RoundedCornerShape(20.dp),
+            shape = DoselyShapes.card,
             shadowElevation = 4.dp
         ) {
             Column(
@@ -162,10 +190,36 @@ fun StockDetailScreen(
             }
         }
 
+        FoodSafetyCard(
+            medicine = item.name,
+            savedWarnings = item.safetyWarnings,
+            onWarningsLoaded = onSaveSafetyWarnings
+        )
+
+        if (item.isPrn && item.isActive) {
+            DoselyButton(
+                text = "LOG 1 DOSE TAKEN",
+                onClick = onLogPrnDose,
+                type = DoselyButtonType.Ping
+            )
+        }
+
+        DoselyButton(
+            text = "EDIT MEDICINE",
+            onClick = onEdit,
+            type = DoselyButtonType.Secondary
+        )
+
+        DoselyButton(
+            text = if (item.isActive) "STOP MEDICINE" else "RESUME MEDICINE",
+            onClick = { if (item.isActive) stopOpen = true else onToggleActive() },
+            type = DoselyButtonType.Outline
+        )
+
         DoselyButton(
             text = "DELETE MEDICINE",
             onClick = { deleteOpen = true },
-            type = DoselyButtonType.Outline
+            type = DoselyButtonType.Neutral
         )
 
         Text(
@@ -175,6 +229,7 @@ fun StockDetailScreen(
             color = DoselyColors.PrimaryText,
             modifier = Modifier.fillMaxWidth()
         )
+    }
     }
 
     if (restockOpen) {
@@ -235,6 +290,34 @@ fun StockDetailScreen(
                         "Cancel",
                         color = DoselyColors.PrimaryText
                     )
+                }
+            }
+        )
+    }
+
+    if (stopOpen) {
+        AlertDialog(
+            onDismissRequest = { stopOpen = false },
+            containerColor = DoselyColors.Neutral,
+            title = { Text("Stop ${item.name}?") },
+            text = {
+                Text(
+                    "Future reminders will be cancelled, but your dose history and stock stay saved so you can resume anytime."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        stopOpen = false
+                        onToggleActive()
+                    }
+                ) {
+                    Text("Stop", color = DoselyColors.TertiaryDark, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { stopOpen = false }) {
+                    Text("Cancel", color = DoselyColors.PrimaryText)
                 }
             }
         )

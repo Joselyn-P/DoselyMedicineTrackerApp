@@ -20,7 +20,10 @@ data class SignInUiState(
     val emailError: String ? = null,
     val passwordError : String ? = null,
     val errorMessage : String? = null,
-    val isSuccess : Boolean = false
+    val isSuccess : Boolean = false,
+    val isResetLoading : Boolean = false,
+    val resetMessage : String? = null,
+    val resetError : String? = null
 )
 
 class SignInViewModel(private val repository: AuthRepository = AuthRepository()) : ViewModel() {
@@ -39,8 +42,8 @@ class SignInViewModel(private val repository: AuthRepository = AuthRepository())
         // checks if run
         Log.d("SignIn", "signIn() called")
 
-        if (_uiState.value.isLoading) return // disables button
-        val state = _uiState.value // gets current state (info entered)
+        if (_uiState.value.isLoading) return
+        val state = _uiState.value
 
         // check input locally
         val emailError = when {
@@ -111,6 +114,38 @@ class SignInViewModel(private val repository: AuthRepository = AuthRepository())
                                     errorMessage = "Sign in failed. Check your connection and try again."
                                 )
                         }
+                    }
+                }
+        }
+    }
+
+    fun clearResetState() {
+        _uiState.update { it.copy(isResetLoading = false, resetMessage = null, resetError = null) }
+    }
+
+    fun sendPasswordReset(email: String) {
+        val trimmed = email.trim()
+        if (trimmed.isBlank() || !Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) {
+            _uiState.update { it.copy(resetError = "Enter a valid email address") }
+            return
+        }
+        _uiState.update { it.copy(isResetLoading = true, resetError = null, resetMessage = null) }
+        viewModelScope.launch {
+            repository.resetPassword(trimmed)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isResetLoading = false,
+                            resetMessage = "Password reset link sent to $trimmed"
+                        )
+                    }
+                }
+                .onFailure {
+                    _uiState.update {
+                        it.copy(
+                            isResetLoading = false,
+                            resetError = "Couldn't send reset link. Check your connection and try again."
+                        )
                     }
                 }
         }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,38 +63,35 @@ fun ReminderGroupHeader (
 
             Text(
                 text = title,
-                style = DoselyTypography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
                 color = DoselyColors.PrimaryText
             )
         }
 
         if (trailingText != null) {
-            val textColor = when (trailingStyle) {
-                ReminderHeaderStyle.Pill -> DoselyColors.PrimaryText80
-                ReminderHeaderStyle.Neutral -> DoselyColors.PrimaryText80
-                ReminderHeaderStyle.Success -> DoselyColors.PingDark
-                ReminderHeaderStyle.Warning -> DoselyColors.TertiaryDark
+            when (trailingStyle) {
+                ReminderHeaderStyle.Pill -> StatusBadge(
+                    text = trailingText,
+                    containerColor = DoselyColors.Ping,
+                    contentColor = DoselyColors.PrimaryText
+                )
+                ReminderHeaderStyle.Success -> StatusBadge(
+                    text = trailingText,
+                    containerColor = DoselyColors.Ping,
+                    contentColor = DoselyColors.PrimaryText
+                )
+                ReminderHeaderStyle.Warning -> StatusBadge(
+                    text = trailingText,
+                    containerColor = DoselyColors.DangerBg,
+                    contentColor = DoselyColors.DangerText
+                )
+                ReminderHeaderStyle.Neutral -> Text(
+                    text = trailingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DoselyColors.PrimaryText80
+                )
             }
-
-            val textModifier = if (trailingStyle == ReminderHeaderStyle.Pill) {
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(DoselyColors.Ping)
-                    .padding(
-                        horizontal = 10.dp,
-                        vertical = 3.dp)
-            } else {
-                Modifier
-            }
-
-            Text(
-                text = trailingText,
-                style = DoselyTypography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = textColor,
-                modifier = textModifier
-            )
         }
 
 

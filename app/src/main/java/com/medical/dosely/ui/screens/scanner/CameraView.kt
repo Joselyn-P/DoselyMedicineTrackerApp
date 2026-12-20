@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -30,7 +31,15 @@ import com.medical.dosely.ui.theme.DoselyColors
 import java.io.File
 
 @Composable
-fun CameraView(message: String, busy: Boolean, onAlbum: () -> Unit, onPhoto: (Uri) -> Unit, modifier: Modifier) {
+fun CameraView(
+    message: String,
+    busy: Boolean,
+    onAlbum: () -> Unit,
+    onPhoto: (Uri) -> Unit,
+    modifier: Modifier,
+    topPadding: Dp = 0.dp,
+    bottomControlsPadding: Dp = 0.dp
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var allowed by remember {
@@ -64,14 +73,15 @@ fun CameraView(message: String, busy: Boolean, onAlbum: () -> Unit, onPhoto: (Ur
         if (allowed) AndroidView(
             factory = { PreviewView(it).apply { this.controller = controller } },
             modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().padding(44.dp, 64.dp, 44.dp, 120.dp)
+        Box(Modifier.fillMaxSize().padding(44.dp, 64.dp + topPadding, 44.dp, 120.dp + bottomControlsPadding)
             .border(2.dp, DoselyColors.Neutral, RoundedCornerShape(24.dp)))
-        Surface(Modifier.align(Alignment.TopCenter).padding(12.dp), shape = RoundedCornerShape(16.dp),
+        Surface(Modifier.align(Alignment.TopCenter).padding(start = 72.dp, end = 72.dp, top = 12.dp + topPadding, bottom = 12.dp),
+            shape = RoundedCornerShape(16.dp),
             color = DoselyColors.Neutral) {
             Text(if (allowed) message else "Camera permission is off. Use the album instead.",
                 Modifier.padding(12.dp, 8.dp), color = DoselyColors.PrimaryText)
         }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(20.dp),
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp + bottomControlsPadding),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             RoundButton("Album", !busy, onAlbum)
             Button(onClick = ::takePhoto, enabled = allowed && !busy, shape = CircleShape,

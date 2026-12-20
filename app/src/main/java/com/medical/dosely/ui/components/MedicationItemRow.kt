@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocalDrink
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.Vaccines
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +35,7 @@ import com.medical.dosely.ui.models.MedicationUI
 import com.medical.dosely.ui.models.PillColor
 import com.medical.dosely.ui.models.PillShape
 import com.medical.dosely.ui.theme.DoselyColors
+import com.medical.dosely.ui.theme.DoselyShapes
 import com.medical.dosely.ui.theme.DoselyTheme
 import com.medical.dosely.ui.theme.DoselyTypography
 
@@ -42,14 +49,14 @@ fun MedicationItemRow(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(24.dp),
+                elevation = 3.dp,
+                shape = DoselyShapes.card,
                 ambientColor = DoselyColors.PrimaryText80,
                 spotColor = DoselyColors.PrimaryText80
             )
             .background(
                 DoselyColors.Neutral,
-                RoundedCornerShape(18.dp)
+                DoselyShapes.card
             )
             .padding(15.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -67,9 +74,10 @@ fun MedicationItemRow(
                     color = DoselyColors.PrimaryText
                 )
 
-                Spacer(Modifier.width(8.dp))
-
-                DoseChip(medication.dose)
+                if (medication.dose.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    DoseChip(medication.dose)
+                }
             }
 
             Text(
@@ -107,9 +115,10 @@ fun MedicationItemContent(
                     color = DoselyColors.PrimaryText
                 )
 
-                Spacer(Modifier.width(8.dp))
-
-                DoseChip(medication.dose)
+                if (medication.dose.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    DoseChip(medication.dose)
+                }
             }
 
             Text(
@@ -137,25 +146,44 @@ fun PillIcon(
             .background(DoselyColors.SecondaryText),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(pillDrawable(shape, color)),
-            contentDescription = "${color.name.lowercase()} ${shape.name.lowercase()}",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(36.dp)
-        )
+        val vectorIcon = when (shape) {
+            PillShape.SYRUP -> Icons.Outlined.LocalDrink
+            PillShape.DROPS -> Icons.Outlined.WaterDrop
+            PillShape.INJECTION -> Icons.Outlined.Vaccines
+            PillShape.OTHER -> Icons.Outlined.Medication
+            else -> null
+        }
+        if (vectorIcon != null) {
+            val tint = when (color) {
+                PillColor.BLUE -> DoselyColors.PillBlue
+                PillColor.RED -> DoselyColors.PillRed
+                PillColor.GREEN -> DoselyColors.PillGreen
+                PillColor.YELLOW -> DoselyColors.PillYellow
+            }
+            Icon(
+                imageVector = vectorIcon,
+                contentDescription = "${color.name.lowercase()} ${shape.name.lowercase()}",
+                tint = tint,
+                modifier = Modifier.size(32.dp)
+            )
+        } else {
+            Image(
+                painter = painterResource(pillDrawable(shape, color)),
+                contentDescription = "${color.name.lowercase()} ${shape.name.lowercase()}",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(36.dp)
+            )
+        }
     }
 }
 
 @Composable
 private fun DoseChip(text: String, modifier: Modifier = Modifier) {
-    Text(
+    StatusBadge(
         text = text,
-        style = DoselyTypography.labelSmall,
-        color = DoselyColors.PrimaryText80,
+        containerColor = DoselyColors.SecondaryText,
+        contentColor = DoselyColors.PrimaryText80,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(DoselyColors.SecondaryText)
-            .padding(horizontal = 10.dp, vertical = 2.dp)
     )
 }
 
@@ -175,7 +203,11 @@ fun pillDrawable(shape: PillShape, color: PillColor): Int = when (shape) {
         PillColor.YELLOW -> R.drawable.lozenge_yellow
     }
 
-    PillShape.TABLET -> when (color) {
+    PillShape.TABLET,
+    PillShape.SYRUP,
+    PillShape.DROPS,
+    PillShape.INJECTION,
+    PillShape.OTHER -> when (color) {
         PillColor.BLUE -> R.drawable.tablet_blue
         PillColor.GREEN -> R.drawable.tablet_green
         PillColor.RED -> R.drawable.tablet_red

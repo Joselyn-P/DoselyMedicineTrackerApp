@@ -21,9 +21,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.medical.dosely.data.remote.SupabaseClientProvider
 import com.medical.dosely.ui.components.DoselyDestination
-import com.medical.dosely.ui.screens.ComingSoonScreen
 import com.medical.dosely.ui.screens.calendar.CalendarRoute
 import com.medical.dosely.ui.screens.profile.ProfileRoute
+import com.medical.dosely.ui.screens.profile.ProfileSetupRoute
 import com.medical.dosely.ui.screens.scanner.ScanScreen
 import com.medical.dosely.ui.screens.auth.SignInViewModel
 import com.medical.dosely.ui.screens.auth.SignInScreen
@@ -36,6 +36,7 @@ import com.medical.dosely.ui.theme.DoselyTheme
 object Routes {
     const val SIGN_IN = "sign_in"
     const val SIGN_UP = "sign_up"
+    const val PROFILE_SETUP = "profile_setup"
     const val HOME = "home"
 }
 
@@ -77,8 +78,8 @@ class MainActivity : ComponentActivity() {
                             onSignInSuccess = {
                                 this@MainActivity.getSharedPreferences("auth", MODE_PRIVATE).edit()
                                     .putBoolean("remember", authViewModel.uiState.value.rememberMe).apply()
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(Routes.SIGN_IN) {inclusive = true}
+                                navController.navigate(Routes.PROFILE_SETUP) {
+                                    popUpTo(Routes.SIGN_IN) { inclusive = true }
                                 }
                             }
                         )
@@ -93,16 +94,27 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    composable(Routes.PROFILE_SETUP) {
+                        ProfileSetupRoute(onDone = {
+                            navController.navigate(Routes.HOME) {
+                                popUpTo(Routes.PROFILE_SETUP) { inclusive = true }
+                            }
+                        })
+                    }
+
                     composable(Routes.HOME) {
                         HomeRoute(onNavigate = onNavigate)
                     }
 
                     composable(DoselyDestination.Scanner.route) {
-                        ScanScreen(onSaved = {
-                            navController.navigate(Routes.HOME) {
-                                popUpTo(Routes.HOME) { inclusive = true }
-                            }
-                        })
+                        ScanScreen(
+                            onSaved = {
+                                navController.navigate(Routes.HOME) {
+                                    popUpTo(Routes.HOME) { inclusive = true }
+                                }
+                            },
+                            onBack = { navController.popBackStack() }
+                        )
                     }
 
                     composable(DoselyDestination.Calendar.route) {
@@ -123,17 +135,6 @@ class MainActivity : ComponentActivity() {
                     composable(DoselyDestination.Stock.route) {
                         StockRoute(onNavigate = onNavigate)
                     }
-
-                    DoselyDestination.entries
-                        .filter { it != DoselyDestination.Home  && it != DoselyDestination.Scanner && it != DoselyDestination.Stock && it != DoselyDestination.Calendar && it != DoselyDestination.Profile }
-                        .forEach { destination ->
-                            composable(destination.route) {
-                                ComingSoonScreen(
-                                    tab = destination,
-                                    onNavigate = onNavigate
-                                )
-                            }
-                        }
                 }
 
             }
@@ -147,6 +148,8 @@ class MainActivity : ComponentActivity() {
 
     private fun hideNavBar() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.navigationBars())

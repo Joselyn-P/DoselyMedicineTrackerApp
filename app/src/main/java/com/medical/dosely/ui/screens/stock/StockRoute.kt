@@ -13,26 +13,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.medical.dosely.BuildConfig
 import com.medical.dosely.data.remote.SupabaseClientProvider
-import com.medical.dosely.data.remote.provideSupabaseApi
-import com.medical.dosely.data.repository.HomeRepository
+import com.medical.dosely.data.remote.SupabaseRepositoryProvider
 import com.medical.dosely.reminders.Reminders
 import com.medical.dosely.ui.components.DoselyDestination
+import com.medical.dosely.ui.screens.calendar.EditMedicineScreen
 import com.medical.dosely.ui.theme.DoselyColors
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.launch
 
 @Composable
 fun StockRoute(onNavigate: (DoselyDestination) -> Unit) {
     val context = LocalContext.current.applicationContext
     val supabase = SupabaseClientProvider.client
-    val repository = remember {
-        HomeRepository(
-            provideSupabaseApi(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY) {
-                supabase.auth.currentAccessTokenOrNull()
-            }
-        )
-    }
+    val repository = remember { SupabaseRepositoryProvider.homeRepository }
     var profileId by remember { mutableStateOf<String?>(null) }
     var notFound by remember { mutableStateOf(false) }
 
@@ -40,7 +34,7 @@ fun StockRoute(onNavigate: (DoselyDestination) -> Unit) {
         supabase.auth.awaitInitialization()
         val userId = supabase.auth.currentUserOrNull()?.id
         profileId = try {
-            userId?.let { repository.getProfileIdForUser(it) }
+            userId?.let { SupabaseRepositoryProvider.getOrFetchProfileId(it) }
         } catch (e: Exception) {
             null
         }
@@ -61,16 +55,49 @@ fun StockRoute(onNavigate: (DoselyDestination) -> Unit) {
         factory = viewModelFactory { initializer { StockViewModel(repository, id) } }
     )
     val state by viewModel.state.collectAsState()
+    val dataVersion by SupabaseRepositoryProvider.dataVersion.collectAsState()
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = state.items.find { it.id == selectedId }
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(dataVersion) { viewModel.refresh() }
 
-    if (selected != null) {
+    val editTarget = editingId
+    if (editTarget != null) {
+        EditMedicineScreen(
+            profileId = id,
+            medicationId = editTarget,
+            onClose = { editingId = null },
+            onSaved = {
+                editingId = null
+                viewModel.refresh()
+            }
+        )
+    } else if (selected != null) {
         StockDetailScreen(
             item = selected,
             onBack = { selectedId = null },
-            onRestock = { amount, expiry -> viewModel.restock(selected, amount, expiry) {} },
+            onEdit = { editingId = selected.id },
+            onRestock = { amount, expiry ->
+                viewModel.restock(selected, amount, expiry) {
+                    Reminders.dismissStockAlert(context, selected.id)
+                }
+            },
+            onToggleActive = {
+                viewModel.toggleActive(selected) { cancelledIds, needsSchedule ->
+                    cancelledIds.forEach { Reminders.cancel(context, it) }
+                    if (needsSchedule) {
+                        editingId = selected.id
+                    } else if (!selected.isActive) {
+                        scope.launch { runCatching { Reminders.sync(context, repository, id) } }
+                    }
+                }
+            },
+            onLogPrnDose = { viewModel.logPrnDose(selected) },
+            onSaveSafetyWarnings = { warnings -> viewModel.saveSafetyWarnings(selected.id, warnings) },
+            feedbackMessage = state.feedbackMessage,
+            onClearFeedback = viewModel::clearFeedback,
             onDelete = {
                 viewModel.delete(selected) { ids ->
                     ids.forEach { Reminders.cancel(context, it) }
@@ -82,7 +109,9 @@ fun StockRoute(onNavigate: (DoselyDestination) -> Unit) {
         StockScreen(
             state = state,
             onOpen = { selectedId = it.id },
-            onAdd = { onNavigate(DoselyDestination.Scanner) },
+            onMarkAllRead = viewModel::markAllNotificationsRead,
+            onRetry = viewModel::refresh,
+            onClearFeedback = viewModel::clearFeedback,
             onNavigate = onNavigate
         )
     }

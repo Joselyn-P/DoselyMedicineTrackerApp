@@ -9,10 +9,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.medical.dosely.BuildConfig
 import com.medical.dosely.data.remote.SupabaseClientProvider
-import com.medical.dosely.data.remote.provideSupabaseApi
-import com.medical.dosely.data.repository.HomeRepository
+import com.medical.dosely.data.remote.SupabaseRepositoryProvider
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import java.time.Instant
@@ -22,7 +20,7 @@ object TakenQueue {
         context.getSharedPreferences("taken_queue", Context.MODE_PRIVATE)
 
     fun add(context: Context, id: String) {
-        prefs(context).edit().putLong(id, System.currentTimeMillis()).commit()
+        prefs(context).edit().putLong(id, System.currentTimeMillis()).apply()
         upload(context)
     }
 
@@ -51,8 +49,7 @@ class TakenUploadWorker(context: Context, params: WorkerParameters) :
         val supabase = SupabaseClientProvider.client
         supabase.auth.awaitInitialization()
         val token = supabase.auth.currentAccessTokenOrNull() ?: error("Not signed in")
-        val api = provideSupabaseApi(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY) { token }
-        val repository = HomeRepository(api)
+        val repository = SupabaseRepositoryProvider.homeRepository
 
         TakenQueue.all(applicationContext).forEach { (id, at) ->
             repository.markTaken(listOf(id), Instant.ofEpochMilli(at))

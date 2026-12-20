@@ -35,19 +35,22 @@ fun List<DoseLogDto>.toHomeUiState(
     userName: String,
     zone: ZoneId = ZoneId.systemDefault()
 ): HomeUiState {
-    val entries = map { dto ->
+    val entries = filter { !it.medications.isPrn }.map { dto ->
         val time = OffsetDateTime.parse(dto.scheduledAt)
             .atZoneSameInstant(zone)
             .toLocalTime()
 
         val med = dto.medications
+        val timeLabel = time.format(timeFmt)
+        val rawInstructions = med.instructions.orEmpty().trim()
+        val displayInstructions = if (rawInstructions.isEmpty()) timeLabel else "$timeLabel · $rawInstructions"
 
         Entry(
             ui = MedicationUI(
                 id = med.id,
                 name = med.name,
                 dose = med.dosage.orEmpty(),
-                instructions = med.instructions.orEmpty(),
+                instructions = displayInstructions,
                 pillShape = med.pillShape.toEnumOrDefault(PillShape.CAPSULE),
                 pillColor = med.pillColor.toEnumOrDefault(PillColor.BLUE),
                 doseLogId = dto.id

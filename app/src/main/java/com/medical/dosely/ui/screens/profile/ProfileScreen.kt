@@ -2,12 +2,14 @@ package com.medical.dosely.ui.screens.profile
 
 import android.app.AlarmManager
 import android.app.DatePickerDialog
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -28,14 +30,20 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.medical.dosely.data.remote.ProfileDetailDto
 import com.medical.dosely.data.remote.SupabaseClientProvider
+import com.medical.dosely.data.remote.SupabaseRepositoryProvider
+import com.medical.dosely.reminders.NotificationStore
 import com.medical.dosely.reminders.Reminders
 import com.medical.dosely.ui.components.DoselyBottomNavBar
 import com.medical.dosely.ui.components.DoselyButton
 import com.medical.dosely.ui.components.DoselyButtonType
 import com.medical.dosely.ui.components.DoselyDestination
 import com.medical.dosely.ui.components.DoselyTextField
+import com.medical.dosely.ui.components.EmptyStateCard
+import com.medical.dosely.ui.components.ScreenHeader
 import com.medical.dosely.ui.screens.calendar.calendarRepository
 import com.medical.dosely.ui.theme.DoselyColors
+import com.medical.dosely.ui.theme.DoselyDimens
+import com.medical.dosely.ui.theme.DoselyShapes
 import com.medical.dosely.ui.theme.DoselyTypography
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -45,8 +53,8 @@ import java.time.format.DateTimeFormatter
 
 private val Ink = DoselyColors.PrimaryText
 private val Divider = DoselyColors.SecondaryText
-private val AllergyFill = Color(0xFFF4C4C2)
-private val AllergyText = Color(0xFF8A2424)
+private val ChipFill = DoselyColors.SecondaryText
+private val ChipText = DoselyColors.PrimaryText
 private val bloodTypes = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
 
 private enum class Ask { Allergy, Condition, Name, BloodType }
@@ -78,12 +86,16 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
         Build.VERSION.SDK_INT < 31 ||
                 context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     }
+    val fullScreenAlarms = remember(resumes) {
+        Build.VERSION.SDK_INT < 34 ||
+                context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    }
 
     LaunchedEffect(reload) {
         try {
             val userId = SupabaseClientProvider.client.auth.currentUserOrNull()?.id ?: error("Not signed in")
             val repository = calendarRepository()
-            val id = repository.getProfileIdForUser(userId) ?: error("No profile")
+            val id = SupabaseRepositoryProvider.getOrFetchProfileId(userId) ?: error("No profile")
             profileId = id
             profile = repository.getProfileDetails(id)
             error = ""
@@ -125,6 +137,8 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
                 runCatching { auth.signOut() }
                 if (auth.currentUserOrNull() != null) error("Couldn't sign out")
                 Reminders.cancelAll(context)
+                NotificationStore.clear(context)
+                SupabaseRepositoryProvider.clearSessionCache()
                 context.getSharedPreferences("auth", Context.MODE_PRIVATE)
                     .edit().putBoolean("remember", false).apply()
                 onLoggedOut()
@@ -149,19 +163,26 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
     }
 
     val data = profile
-    Column(Modifier.fillMaxSize().background(DoselyColors.SecondaryText).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(DoselyColors.SecondaryText).statusBarsPadding()) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = DoselyDimens.screenHorizontal, end = DoselyDimens.screenHorizontal, top = DoselyDimens.lg, bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Profile", style = DoselyTypography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
-            if (error.isNotEmpty()) {
-                Text(error, color = DoselyColors.TertiaryDark, fontWeight = FontWeight.Bold)
-                if (data == null) TextButton({ reload++ }) { Text("Try again", color = Ink) }
-            }
+            ScreenHeader(title = "Profile")
             if (data == null) {
-                if (error.isEmpty()) Text("Loading...", color = Ink)
+                if (error.isNotEmpty()) {
+                    EmptyStateCard(
+                        title = "Couldn't load your profile",
+                        message = error,
+                        actionLabel = "TRY AGAIN",
+                        onAction = { reload++ }
+                    )
+                } else {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = DoselyColors.Secondary)
+                    }
+                }
             } else {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
@@ -183,7 +204,7 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
                     }
                 }
 
-                Text("Medical info", fontWeight = FontWeight.Bold, color = Ink)
+                Text("Medical info", style = DoselyTypography.titleMedium, color = Ink)
                 CardBox {
                     Column(Modifier.padding(vertical = 10.dp)) {
                         Text("Allergies", fontWeight = FontWeight.Bold, color = Ink)
@@ -192,9 +213,9 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             data.allergies.orEmpty().forEach {
-                                Chip(it, AllergyFill, AllergyText) { removing = Ask.Allergy to it }
+                                Chip(it, ChipFill, ChipText) { removing = Ask.Allergy to it }
                             }
-                            Chip("+ Add", DoselyColors.SecondaryText, Ink, onClick = { ask = Ask.Allergy })
+                            Chip("+ Add", ChipFill, ChipText, onClick = { ask = Ask.Allergy })
                         }
                     }
                     HorizontalDivider(color = Divider)
@@ -204,9 +225,9 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             data.conditions.orEmpty().forEach {
-                                Chip(it, DoselyColors.SecondaryText, Ink) { removing = Ask.Condition to it }
+                                Chip(it, ChipFill, ChipText) { removing = Ask.Condition to it }
                             }
-                            Chip("+ Add", DoselyColors.SecondaryText, Ink, onClick = { ask = Ask.Condition })
+                            Chip("+ Add", ChipFill, ChipText, onClick = { ask = Ask.Condition })
                         }
                     }
                     HorizontalDivider(color = Divider)
@@ -220,7 +241,7 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
                 Text("The AI safety check can miss things. Always confirm with your pharmacist.",
                     style = DoselyTypography.bodySmall, color = Ink)
 
-                Text("Settings", fontWeight = FontWeight.Bold, color = Ink)
+                Text("Settings", style = DoselyTypography.titleMedium, color = Ink)
                 CardBox {
                     Row2("Reminders", "Android settings", onClick = {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -232,18 +253,39 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
                             Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                                 Uri.parse("package:${context.packageName}")))
                     })
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        HorizontalDivider(color = Divider)
+                        Row2("Full-screen alarms", if (fullScreenAlarms) "Allowed" else "Turn on", onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                    Uri.parse("package:${context.packageName}"))
+                            )
+                        })
+                    }
                     HorizontalDivider(color = Divider)
-                    Row2("Export medication report (PDF)", "Coming soon", enabled = false, onClick = {})
+                    Row2("Test reminder notification", "Send now", onClick = {
+                        val sent = Reminders.testNow(context)
+                        if (!sent) {
+                            Toast.makeText(context, "Enable notification permission in Android settings", Toast.LENGTH_SHORT).show()
+                        }
+                    })
                 }
 
-                Spacer(Modifier.height(4.dp))
-                DoselyButton("LOG OUT", onClick = { logOut() }, enabled = !signingOut,
-                    type = DoselyButtonType.Outline)
-                Text("Doses waiting to upload are sent next time you sign in.",
-                    Modifier.fillMaxWidth(), style = DoselyTypography.bodySmall, color = Ink)
+                if (error.isNotEmpty()) {
+                    Text(error, color = DoselyColors.TertiaryDark, fontWeight = FontWeight.Bold)
+                }
             }
+            Spacer(Modifier.height(4.dp))
+            DoselyButton("LOG OUT", onClick = { logOut() }, enabled = !signingOut,
+                type = DoselyButtonType.Neutral)
+            Text("Doses waiting to upload are sent next time you sign in.",
+                Modifier.fillMaxWidth(), style = DoselyTypography.bodySmall, color = Ink)
         }
-        DoselyBottomNavBar(DoselyDestination.Profile, onNavigate)
+        DoselyBottomNavBar(
+            current = DoselyDestination.Profile,
+            onNavigate = onNavigate,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 
     val kind = ask
@@ -307,7 +349,7 @@ fun ProfileRoute(onNavigate: (DoselyDestination) -> Unit, onLoggedOut: () -> Uni
 
 @Composable
 private fun CardBox(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().background(DoselyColors.Neutral, RoundedCornerShape(24.dp))
+    Modifier.fillMaxWidth().background(DoselyColors.Neutral, DoselyShapes.card)
         .padding(horizontal = 16.dp, vertical = 6.dp),
     content = content
 )
@@ -333,7 +375,7 @@ private fun Chip(text: String, fill: Color, content: Color, onRemove: (() -> Uni
     Text(text, Modifier.padding(vertical = 8.dp), color = content,
         style = DoselyTypography.labelMedium, fontWeight = FontWeight.Bold)
     if (onRemove != null) Box(
-        Modifier.size(36.dp).clickable(onClick = onRemove)
+        Modifier.size(48.dp).clickable(onClick = onRemove)
             .semantics { contentDescription = "Remove $text" },
         contentAlignment = Alignment.Center
     ) { Text("✕", color = content, style = DoselyTypography.labelMedium) }

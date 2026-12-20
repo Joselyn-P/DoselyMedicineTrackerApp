@@ -9,9 +9,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,15 +23,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.medical.dosely.reminders.Reminders
 import java.time.LocalDate
 import java.time.ZoneId
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.medical.dosely.BuildConfig
 import com.medical.dosely.data.remote.SupabaseClientProvider
-import com.medical.dosely.data.remote.provideSupabaseApi
-import com.medical.dosely.data.repository.HomeRepository
+import com.medical.dosely.data.remote.SupabaseRepositoryProvider
+import com.medical.dosely.ui.components.DoselyButton
+import com.medical.dosely.ui.components.DoselyButtonType
 import com.medical.dosely.ui.components.DoselyDestination
+import com.medical.dosely.ui.components.EmptyStateCard
 import com.medical.dosely.ui.theme.DoselyColors
 import com.medical.dosely.ui.theme.DoselyTypography
 import io.github.jan.supabase.auth.auth
@@ -37,16 +44,7 @@ import io.github.jan.supabase.auth.auth
 @Composable
 fun HomeRoute(onNavigate: (DoselyDestination) -> Unit) {
     val supabase = SupabaseClientProvider.client
-
-    val repository = remember {
-        HomeRepository(
-            provideSupabaseApi(
-                supabaseUrl = BuildConfig.SUPABASE_URL,
-                anonKey = BuildConfig.SUPABASE_KEY,
-                accessToken = { supabase.auth.currentAccessTokenOrNull() }
-            )
-        )
-    }
+    val repository = remember { SupabaseRepositoryProvider.homeRepository }
 
     var profileId by remember { mutableStateOf<String?>(null) }
     var notFound by remember { mutableStateOf(false) }
@@ -59,12 +57,13 @@ fun HomeRoute(onNavigate: (DoselyDestination) -> Unit) {
         supabase.auth.awaitInitialization()
         val userId = supabase.auth.currentUserOrNull()?.id
         val foundId = try {
-            userId?.let { repository.getProfileIdForUser(it) }
+            userId?.let { SupabaseRepositoryProvider.getOrFetchProfileId(it) }
         } catch (e: Exception) {
             Log.e("DoselyProfile", "Profile request failed", e)
             null
         }
         if (foundId != null) {
+            Reminders.schedulePeriodicSync(context.applicationContext)
             try {
                 repository.generateDoses(foundId, LocalDate.now(), ZoneId.systemDefault())
             } catch (e: Exception) {
@@ -87,7 +86,19 @@ fun HomeRoute(onNavigate: (DoselyDestination) -> Unit) {
                 Toast.makeText(context, "Reminding you in 15 minutes", Toast.LENGTH_SHORT).show()
             }
             val state by viewModel.uiState.collectAsState()
-            LaunchedEffect(state) {
+            val dataVersion by SupabaseRepositoryProvider.dataVersion.collectAsState()
+            val owner = LocalLifecycleOwner.current
+            LaunchedEffect(dataVersion) {
+                if (dataVersion > 0) viewModel.refresh()
+            }
+            DisposableEffect(owner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+                }
+                owner.lifecycle.addObserver(observer)
+                onDispose { owner.lifecycle.removeObserver(observer) }
+            }
+            LaunchedEffect(id, state.syncTrigger) {
                 try {
                     Reminders.sync(context.applicationContext, repository, id)
                 } catch (e: Exception) {
@@ -100,13 +111,18 @@ fun HomeRoute(onNavigate: (DoselyDestination) -> Unit) {
         notFound -> Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(DoselyColors.SecondaryText),
+                .background(DoselyColors.SecondaryText)
+                .padding(20.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "No profile found for this account.",
-                style = DoselyTypography.bodyMedium,
-                color = DoselyColors.PrimaryText
+            EmptyStateCard(
+                title = "No profile found",
+                message = "We couldn't find a profile for this account. Try signing in again.",
+                actionLabel = "OK",
+                onAction = {
+                    profileId = null
+                    notFound = false
+                }
             )
         }
 

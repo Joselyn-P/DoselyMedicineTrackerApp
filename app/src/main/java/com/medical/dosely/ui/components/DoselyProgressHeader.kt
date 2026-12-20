@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,7 +38,7 @@ fun DoselyProgressHeader(
     total: Int,
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit = {},
-    avatar: @Composable () -> Unit = {}
+    avatar: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = modifier
@@ -45,6 +47,7 @@ fun DoselyProgressHeader(
                 bottomStart = 40.dp,
                 bottomEnd = 40.dp))
             .background(DoselyColors.Neutral)
+            .statusBarsPadding()
             .padding(25.dp)
     ) {
         topBar()
@@ -54,47 +57,58 @@ fun DoselyProgressHeader(
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            avatar()
+            if (avatar != null) {
+                avatar()
+                Spacer(Modifier.width(16.dp))
+            }
 
-            Spacer(Modifier.width(16.dp))
-
-            Column{
+            Column {
                 Text(
                     greeting,
-                    style = DoselyTypography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = DoselyColors.PrimaryText
                 )
 
                 Text(
                     text = userName,
-                    style = DoselyTypography.headlineLarge,
+                    style = MaterialTheme.typography.displaySmall,
                     color = DoselyColors.PrimaryText,
-                    fontSize = 50.sp
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        if (total > 0) {
+            Spacer(Modifier.height(16.dp))
 
-        LinearProgressIndicator(
-            progress = {
-                if (total == 0) 0f else taken / total.toFloat()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(CircleShape),
-            color = DoselyColors.Secondary,
-            trackColor = DoselyColors.SecondaryText
-        )
+            LinearProgressIndicator(
+                progress = { taken / total.toFloat() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape),
+                color = DoselyColors.Secondary,
+                trackColor = DoselyColors.SecondaryText,
+                drawStopIndicator = {}
+            )
 
-        Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp))
 
-        Text(
-            text = "$taken of $total doses taken today",
-            style = DoselyTypography.bodyMedium,
-            color = DoselyColors.PrimaryText80
-        )
+            Text(
+                text = if (taken == total) "All done for today ($taken of $total doses)"
+                else "$taken of $total doses taken today",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DoselyColors.PrimaryText80
+            )
+        } else {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "No doses scheduled today",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DoselyColors.PrimaryText80
+            )
+        }
     }
 }
 

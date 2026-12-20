@@ -15,6 +15,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
@@ -44,8 +45,15 @@ object LabelScanner {
         adapter.fromJson(text) ?: error("Empty result")
     }
 
-    suspend fun checkFood(medicine: String): FoodCheck = withContext(Dispatchers.IO) {
-        foodAdapter.fromJson(call(JSONObject().put("medicine", medicine))) ?: error("Empty result")
+    suspend fun checkFood(
+        medicine: String,
+        allergies: List<String> = emptyList(),
+        conditions: List<String> = emptyList()
+    ): FoodCheck = withContext(Dispatchers.IO) {
+        val payload = JSONObject().put("medicine", medicine)
+        if (allergies.isNotEmpty()) payload.put("allergies", JSONArray(allergies))
+        if (conditions.isNotEmpty()) payload.put("conditions", JSONArray(conditions))
+        foodAdapter.fromJson(call(payload)) ?: error("Empty result")
     }
 
     private fun call(json: JSONObject): String {

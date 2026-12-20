@@ -1,18 +1,27 @@
 package com.medical.dosely.ui.screens.home
 
+import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,15 +35,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.medical.dosely.ui.components.CompletedMedicationCard
+import com.medical.dosely.reminders.NotificationStore
+import com.medical.dosely.reminders.Reminders
 import com.medical.dosely.ui.components.DoselyBottomNavBar
+import com.medical.dosely.ui.components.DoselyButton
+import com.medical.dosely.ui.components.DoselyButtonType
+import com.medical.dosely.ui.components.DoselyCard
 import com.medical.dosely.ui.components.DoselyDestination
 import com.medical.dosely.ui.components.DoselyProgressHeader
 import com.medical.dosely.ui.components.DoselyTopBar
+import com.medical.dosely.ui.components.DoseStatusIcon
+import com.medical.dosely.ui.components.EmptyStateCard
+import com.medical.dosely.ui.components.MedicationItemContent
+import com.medical.dosely.ui.components.PillIcon
 import com.medical.dosely.ui.components.ReminderCard
 import com.medical.dosely.ui.components.ReminderGroupHeader
 import com.medical.dosely.ui.components.ReminderHeaderStyle
+import com.medical.dosely.ui.components.StatusBadge
 import com.medical.dosely.ui.models.CompletedGroupUI
 import com.medical.dosely.ui.models.CompletedMedicationUI
 import com.medical.dosely.ui.models.DoseStatus
@@ -42,11 +61,16 @@ import com.medical.dosely.ui.models.HomeUiState
 import com.medical.dosely.ui.models.MedicationUI
 import com.medical.dosely.ui.models.PillColor
 import com.medical.dosely.ui.models.PillShape
+import com.medical.dosely.ui.models.PrnMedicationUI
 import com.medical.dosely.ui.models.ReminderGroupUI
 import com.medical.dosely.ui.theme.DoselyColors
+import com.medical.dosely.ui.theme.DoselyDimens
 import com.medical.dosely.ui.theme.DoselyTheme
 import com.medical.dosely.ui.theme.DoselyTypography
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 //STATEFUL
 @Composable
@@ -59,7 +83,13 @@ fun HomeScreen(
     HomeContent(
         state = state,
         onConfirm = viewModel::confirmDose,
+        onConfirmSingle = viewModel::confirmSingleDose,
         onSnooze = viewModel::snooze,
+        onUndoDose = viewModel::undoDose,
+        onConfirmLateDose = viewModel::confirmLateDose,
+        onMarkAllRead = viewModel::markAllNotificationsRead,
+        onClearFeedback = viewModel::clearFeedback,
+        onTakePrn = viewModel::logPrnDose,
         onNavigate = onNavigate
     )
 }
@@ -72,28 +102,43 @@ fun HomeScreen(
 fun HomeContent(
     state: HomeUiState,
     onConfirm: (ReminderGroupUI) -> Unit,
+    onConfirmSingle: (String) -> Unit = {},
     onSnooze: (ReminderGroupUI) -> Unit,
+    onUndoDose: (String) -> Unit = {},
+    onConfirmLateDose: (String, LocalTime) -> Unit = { _, _ -> },
+    onMarkAllRead: (List<String>) -> Unit = {},
+    onClearFeedback: () -> Unit = {},
+    onTakePrn: (PrnMedicationUI) -> Unit = {},
     onNavigate: (DoselyDestination) -> Unit
 ) {
 
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { NotificationStore.init(context) }
     var showNotifications by remember { mutableStateOf(false) }
-    var readIds by remember { mutableStateOf(setOf<String>()) }
-    val notifications = remember(state, readIds) { buildNotifications(state, readIds) }
+    var snoozeRefresh by remember { mutableStateOf(0) }
+    val snoozedMap = remember(state.syncTrigger, snoozeRefresh) { Reminders.snoozedTimes(context) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.feedbackMessage) {
+        val msg = state.feedbackMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onClearFeedback()
+    }
+    val notifications by NotificationStore.notifications.collectAsStateWithLifecycle()
     val greeting = remember { greetingFor(LocalTime.now().hour) }
 
     Scaffold(
         containerColor = DoselyColors.SecondaryText,
-        bottomBar = {
-            DoselyBottomNavBar(
-                current = DoselyDestination.Home,
-                onNavigate = onNavigate
-            )
-        }
+        contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
-                .padding(padding),
-            contentPadding = PaddingValues(bottom = 16.dp),
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -111,63 +156,225 @@ fun HomeContent(
                 )
             }
 
-            item { SectionTitle("Upcoming Reminders") }
-
-            items(state.upcoming, key = { it.title }) { group ->
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ReminderGroupHeader(
-                        title = group.title,
-                        leadingDot = group.isNext,
-                        trailingText = "Due at ${group.dueTime}",
-                        trailingStyle =
-                            if (group.isNext) {
-                                ReminderHeaderStyle.Pill
-                            } else {
-                                ReminderHeaderStyle.Neutral
+            if (state.upcoming.isEmpty() && state.completed.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        title = "No doses scheduled today",
+                        message = "Scan a medicine label or add one manually to start tracking your daily reminders.",
+                        actionLabel = "ADD MEDICINE",
+                        onAction = { onNavigate(DoselyDestination.Scanner) },
+                        modifier = Modifier.padding(horizontal = DoselyDimens.screenHorizontal)
+                    )
+                }
+                if (state.comingUp.isNotEmpty()) {
+                    item { SectionTitle("Coming up") }
+                    items(state.comingUp) { nextDose ->
+                        DoselyCard(
+                            modifier = Modifier.padding(horizontal = DoselyDimens.screenHorizontal),
+                            shadowElevation = 2.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = nextDose.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = DoselyColors.PrimaryText
+                                    )
+                                    if (nextDose.dose.isNotBlank()) {
+                                        Text(
+                                            text = nextDose.dose,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = DoselyColors.PrimaryText80
+                                        )
+                                    }
+                                }
+                                StatusBadge(
+                                    text = "${nextDose.dayLabel} · ${nextDose.time}",
+                                    containerColor = DoselyColors.SecondaryText,
+                                    contentColor = DoselyColors.PrimaryText
+                                )
                             }
-                    )
+                        }
+                    }
+                }
+            } else {
+                if (state.upcoming.isNotEmpty()) {
+                    item { SectionTitle("Upcoming Reminders") }
 
-                    ReminderCard(
-                        medications = group.medication,
-                        onConfirm = if (group.isNext) { { onConfirm(group) } } else null,
-                        onSnooze = if (group.isNext) { { onSnooze(group) } } else null
-                    )
+                    items(state.upcoming, key = { "upcoming-${it.title}" }) { group ->
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ReminderGroupHeader(
+                                title = group.title,
+                                leadingDot = group.isNext,
+                                trailingText = "Take at ${group.dueTime}",
+                                trailingStyle =
+                                    if (group.isNext) {
+                                        ReminderHeaderStyle.Pill
+                                    } else {
+                                        ReminderHeaderStyle.Neutral
+                                    }
+                            )
+
+                            val snoozedUntil = group.medication
+                                .mapNotNull { snoozedMap[it.doseLogId] }
+                                .maxOrNull()
+                            if (snoozedUntil != null) {
+                                val snoozeTime = Instant.ofEpochMilli(snoozedUntil)
+                                    .atZone(ZoneId.systemDefault())
+                                    .format(DateTimeFormatter.ofPattern("HH:mm"))
+                                StatusBadge(
+                                    text = "Snoozed until $snoozeTime",
+                                    containerColor = DoselyColors.Primary,
+                                    contentColor = DoselyColors.PrimaryText
+                                )
+                            }
+
+                            ReminderCard(
+                                medications = group.medication,
+                                onConfirm = if (group.isNext) { { onConfirm(group) } } else null,
+                                onConfirmSingle = if (group.isNext) onConfirmSingle else null,
+                                onSnooze = null,
+                                unavailableHint = if (!group.isNext) "Available at ${group.dueTime}" else null
+                            )
+                        }
+                    }
+                } else {
+                    item {
+                        DoselyCard(
+                            modifier = Modifier.padding(horizontal = DoselyDimens.screenHorizontal),
+                            shadowElevation = 2.dp
+                        ) {
+                            Text(
+                                text = "All caught up for today! No upcoming doses left.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DoselyColors.PrimaryText
+                            )
+                        }
+                    }
+                }
+
+                if (state.completed.isNotEmpty()) {
+                    item { SectionTitle("Completed Reminders") }
+
+                    items(state.completed, key = { "completed-${it.title}" }) { group ->
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            ReminderGroupHeader(
+                                title = group.title,
+                                trailingText = "${group.takenCount} of ${group.totalCount} Taken",
+                                trailingStyle =
+                                    if (group.takenCount == group.totalCount) {
+                                        ReminderHeaderStyle.Success
+                                    } else {
+                                        ReminderHeaderStyle.Warning
+                                    }
+                            )
+
+                            DoselyCard {
+                                group.item.forEach { completedItem ->
+                                    MedicationItemContent(
+                                        medication = completedItem.medication,
+                                        trailing = {
+                                            if (completedItem.status == DoseStatus.TAKEN) {
+                                                IconButton(
+                                                    onClick = { onUndoDose(completedItem.medication.doseLogId) }
+                                                ) {
+                                                    DoseStatusIcon(completedItem.status)
+                                                }
+                                            } else {
+                                                IconButton(
+                                                    onClick = {
+                                                        val now = LocalTime.now()
+                                                        TimePickerDialog(
+                                                            context,
+                                                            { _, h, m ->
+                                                                onConfirmLateDose(
+                                                                    completedItem.medication.doseLogId,
+                                                                    LocalTime.of(h, m)
+                                                                )
+                                                            },
+                                                            now.hour,
+                                                            now.minute,
+                                                            false
+                                                        ).show()
+                                                    }
+                                                ) {
+                                                    DoseStatusIcon(completedItem.status)
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
-            item { SectionTitle("Completed Reminders") }
-
-            items(state.completed, key = { it.title }) { group ->
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    ReminderGroupHeader(
-                        title = group.title,
-                        trailingText = "${group.takenCount} of ${group.totalCount} Taken",
-                        trailingStyle =
-                            if (group.takenCount == group.totalCount) {
-                                ReminderHeaderStyle.Success
-                            } else {
-                                ReminderHeaderStyle.Warning
+            if (state.asNeeded.isNotEmpty()) {
+                item { SectionTitle("As needed") }
+                items(state.asNeeded, key = { "prn-${it.id}" }) { prn ->
+                    DoselyCard(
+                        modifier = Modifier.padding(horizontal = DoselyDimens.screenHorizontal),
+                        shadowElevation = 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            PillIcon(prn.pillShape, prn.pillColor)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = listOf(prn.name, prn.dose).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = DoselyColors.PrimaryText
+                                )
+                                prn.lastTakenLabel?.let { label ->
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = DoselyColors.PrimaryText80
+                                    )
+                                }
                             }
-                    )
-
-                    group.item.forEach { CompletedMedicationCard(item = it) }
+                            TextButton(onClick = { onTakePrn(prn) }) {
+                                Text(
+                                    text = "Take now",
+                                    fontWeight = FontWeight.Bold,
+                                    color = DoselyColors.PingDark
+                                )
+                            }
+                        }
+                    }
                 }
             }
+        }
+
+        DoselyBottomNavBar(
+            current = DoselyDestination.Home,
+            onNavigate = onNavigate,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
         }
     }
 
     if (showNotifications) NotificationsSheet(
         notifications = notifications,
         onDismiss = { showNotifications = false },
-        onMarkAllRead = { readIds = readIds + notifications.map { it.id } },
+        onMarkAllRead = { NotificationStore.markAllRead(context) },
         onSeeAll = { showNotifications = false }
     )
 }

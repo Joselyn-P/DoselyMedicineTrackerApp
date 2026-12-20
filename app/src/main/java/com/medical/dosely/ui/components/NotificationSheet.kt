@@ -118,13 +118,6 @@ fun NotificationList(
                     )
                 }
             }
-
-            DoselyButton(
-                text = "SEE ALL NOTIFICATIONS",
-                onClick = onSeeAll,
-                type = DoselyButtonType.Outline,
-                modifier = Modifier.padding(top = 12.dp)
-            )
         }
     }
 }

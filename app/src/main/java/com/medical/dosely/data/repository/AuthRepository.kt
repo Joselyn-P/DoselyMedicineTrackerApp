@@ -31,5 +31,7 @@ class AuthRepository {
         }
     }
 
-
+    suspend fun resetPassword(email: String): Result<Unit> = runCatching {
+        auth.resetPasswordForEmail(email)
+    }
 }

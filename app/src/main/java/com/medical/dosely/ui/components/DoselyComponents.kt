@@ -39,13 +39,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.room.util.TableInfo
-import co.touchlab.kermit.Message
 import com.medical.dosely.R
 import com.medical.dosely.ui.theme.DoselyColors
+import com.medical.dosely.ui.theme.DoselyShapes
 import com.medical.dosely.ui.theme.DoselyTheme
-import org.w3c.dom.Text
 
 // CUSTOM COMPONENTS
 @Composable
@@ -66,7 +63,7 @@ fun DoselyTextField(
         placeholder = { Text(placeholder,
             color = DoselyColors.PrimaryText80) },
         modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
+        shape = DoselyShapes.field,
         isError = isError,
         supportingText = supportingText?.let { { Text(it) } },
         visualTransformation =
@@ -92,7 +89,7 @@ fun DoselyTextField(
     )
 }
 
-enum class DoselyButtonType { Primary, Secondary, Outline, Ping }
+enum class DoselyButtonType { Primary, Secondary, Outline, Ping, Danger, Neutral }
 
 @Composable
 fun DoselyButton(
@@ -104,16 +101,19 @@ fun DoselyButton(
 ) {
     val (containerColor, contentColor, border) = when (type) {
         DoselyButtonType.Primary -> Triple(DoselyColors.Primary, DoselyColors.PrimaryText, null)
-        DoselyButtonType.Secondary -> Triple(DoselyColors.Secondary, DoselyColors.SecondaryText, null)
+        DoselyButtonType.Secondary -> Triple(DoselyColors.Secondary, DoselyColors.PrimaryText, null)
         DoselyButtonType.Outline -> Triple(DoselyColors.Neutral, DoselyColors.PrimaryText, BorderStroke(2.dp,
             DoselyColors.PrimaryText))
         DoselyButtonType.Ping -> Triple(DoselyColors.Ping, DoselyColors.PrimaryText, null)
+        DoselyButtonType.Danger -> Triple(DoselyColors.Neutral, DoselyColors.TertiaryDark, BorderStroke(2.dp,
+            DoselyColors.TertiaryDark))
+        DoselyButtonType.Neutral -> Triple(DoselyColors.Neutral, DoselyColors.PrimaryText, null)
     }
 
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(28.dp),
+        shape = DoselyShapes.button,
         border = border,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -128,10 +128,8 @@ fun DoselyButton(
     ) {
         Text(
             text,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            ))
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
 
